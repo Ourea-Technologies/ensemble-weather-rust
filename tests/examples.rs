@@ -11,16 +11,14 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn example_binary(name: &str) -> PathBuf {
-    // Cargo uplifts example binaries to target/<profile>/examples/<name>. This
-    // test binary sits below target/<profile>, but how far below depends on the
-    // cargo: target/<profile>/deps/examples-<hash> up to 1.9x, and
-    // target/<profile>/build/<pkg>/<hash>/out/examples-<hash> with the newer
-    // build-dir layout. Walk up until an examples/<name> turns up.
-    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    // The examples are in target/<profile>/examples. The test binary is in
+    // target/<profile>/deps, or, with cargo's separate build directory (the
+    // default since Rust 1.100), deeper under target/<profile>/build; so look
+    // in every ancestor of the test binary.
     let exe = std::env::current_exe().unwrap();
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let found = exe
         .ancestors()
-        .skip(1)
         .map(|dir| dir.join("examples").join(&file))
         .find(|path| path.is_file());
     found.unwrap_or_else(|| {
@@ -50,79 +48,94 @@ fn run(name: &str, base_url: &str, api_key: Option<&str>) -> String {
     stdout
 }
 
+/// Each example, the key it runs with, and lines its output must contain.
+const CASES: &[(&str, Option<&str>, &[&str])] = &[
+    (
+        "quickstart",
+        None,
+        &[
+            "2026-11-15T00:00:00Z  -4.0–0.0 °C",
+            "Chance of >= 152.4 mm of snow in 0-24 h: 42% (131 members)",
+        ],
+    ),
+    (
+        "point_forecast",
+        None,
+        &["set OUREA_API_KEY to your free API key"],
+    ),
+    (
+        "point_forecast",
+        Some("ow_stub_pro"),
+        &[
+            "Served from 45.340, -121.710 at 2600 (request)",
+            "median temperature",
+        ],
+    ),
+    (
+        "chance_of_snow",
+        None,
+        &[
+            "snowfall ge 152.4 mm (total) over 0-24 h:",
+            "temperature le 0 °C (all) over 6-18 h",
+        ],
+    ),
+    (
+        "storm_total",
+        None,
+        &["precipitation 0-72 h: median 29.0 mm, 80% range 12.0–52.0 mm (131 members)"],
+    ),
+    (
+        "search_and_catalog",
+        None,
+        &[
+            "or/mt-hood-meadows  Mt. Hood Meadows (Hood River County)",
+            "  2. Timberline",
+        ],
+    ),
+    (
+        "current_and_alerts",
+        None,
+        &["Snow", "1 alert(s)", "Winter Storm Warning [severe]"],
+    ),
+    (
+        "error_handling",
+        None,
+        &[
+            "models need Pro: `models` requires a Pro subscription.",
+            "coordinate forecasts need a key:",
+            "no rate-limit headers",
+        ],
+    ),
+    (
+        "error_handling",
+        Some("ow_stub_pro"),
+        &[
+            "models: served",
+            "coordinates: served",
+            "outside coverage:",
+            "status 404, request stub-request; see https://docs.oureawx.com/features/errors/#outside_coverage",
+            "rate limit: 599 of 600 left, resets in 60 s (policy 600;w=60)",
+        ],
+    ),
+    ("units", None, &["metric:", "°C", "imperial:", "°F"]),
+    (
+        "snow_report",
+        None,
+        &[
+            " 1. Brundage Mountain",
+            "11.431 in",
+            "210.69 mm since 2026-10-01, 41% of normal",
+            "alert: Winter Storm Warning (winter)",
+            "avalanche zone Mt Hood: Considerable",
+            "164 members from 5 models",
+        ],
+    ),
+];
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_example_runs_against_the_stub() {
     let base = support::start().await;
-    let cases: &[(&str, Option<&str>, &[&str])] = &[
-        (
-            "quickstart",
-            None,
-            &[
-                "2026-11-15T00:00:00Z  -4.0–0.0 °C",
-                "Chance of >= 152.4 mm of snow in 0-24 h: 42% (131 members)",
-            ],
-        ),
-        (
-            "point_forecast",
-            None,
-            &["set OUREA_API_KEY to your free API key"],
-        ),
-        (
-            "point_forecast",
-            Some("ow_stub_pro"),
-            &[
-                "Served from 45.340, -121.710 at 2600 (request)",
-                "median temperature",
-            ],
-        ),
-        (
-            "chance_of_snow",
-            None,
-            &[
-                "snowfall ge 152.4 mm (total) over 0-24 h:",
-                "temperature le 0 °C (all) over 6-18 h",
-            ],
-        ),
-        (
-            "storm_total",
-            None,
-            &["precipitation 0-72 h: median 29.0 mm, 80% range 12.0–52.0 mm (131 members)"],
-        ),
-        (
-            "search_and_catalog",
-            None,
-            &[
-                "or/mt-hood-meadows  Mt. Hood Meadows (Hood River County)",
-                "  2. Timberline",
-            ],
-        ),
-        (
-            "current_and_alerts",
-            None,
-            &["Snow", "1 alert(s)", "Winter Storm Warning [severe]"],
-        ),
-        (
-            "error_handling",
-            None,
-            &[
-                "models need Pro: `models` requires a Pro subscription.",
-                "coordinate forecasts need a key:",
-                "no rate-limit headers",
-            ],
-        ),
-        (
-            "error_handling",
-            Some("ow_stub_pro"),
-            &[
-                "models: served",
-                "coordinates: served",
-                "outside coverage:",
-                "status 404, request stub-request; see https://docs.oureawx.com/features/errors/#outside_coverage",
-                "rate limit: 599 of 600 left, resets in 60 s (policy 600;w=60)",
-            ],
-        ),
-        ("units", None, &["metric:", "°C", "imperial:", "°F"]),
-    ];
+    let cases = CASES;
     let mut handles = Vec::new();
     for &(name, key, wants) in cases {
         let base = base.clone();
@@ -163,7 +176,7 @@ fn the_blocking_client_works_end_to_end() {
         .chance(Chance::at_least(Variable::Snowfall, Threshold::inches(6.0)))
         .send()
         .unwrap();
-    assert_eq!(f.probabilities[0].probability, Some(0.42));
+    assert_eq!(f.probabilities[0].value, Some(0.42));
     let again = client.forecast("or/mt-hood-meadows").send().unwrap();
     assert!(!again.meta.revalidated); // a different URL: no prob=
     let again = client.forecast("or/mt-hood-meadows").send().unwrap();
