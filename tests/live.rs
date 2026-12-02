@@ -2,6 +2,7 @@
 //! `#[ignore]`d, so `cargo test` never calls the network; the workflow runs
 //! them with `--ignored` and a read-only key in `OUREA_LIVE_API_KEY`.
 
+use ensemble_weather::models::{CatalogLocation, TimeSeriesPoint};
 use ensemble_weather::{Category, Chance, Client, Threshold, Total, Variable, Window};
 
 fn key() -> String {
@@ -21,7 +22,7 @@ async fn anonymous_forecast_with_probabilities_and_totals() {
     assert_eq!(f.location.slug.as_deref(), Some("mt-hood-meadows"));
     assert_eq!(f.probabilities.len(), 1);
     assert_eq!(f.window_totals.len(), 1);
-    assert!(!f.forecast.timeseries.is_empty());
+    assert_ne!(f.forecast.timeseries, [] as [TimeSeriesPoint; 0]);
 }
 
 #[tokio::test]
@@ -36,7 +37,7 @@ async fn keyed_calls_and_open_routes() {
     let _ = client.attribution().await.unwrap();
     let _ = client.runs().limit(1).await.unwrap();
     let page = client.catalog_locations().limit(5).await.unwrap();
-    assert!(!page.items.is_empty());
+    assert_ne!(page.items, [] as [CatalogLocation; 0]);
     let missing = client
         .forecast("or/no-such-place-anywhere")
         .await
