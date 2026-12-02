@@ -220,7 +220,10 @@ fn example_body(name: &str) -> String {
 #[test]
 fn the_readme_quickstart_is_the_example() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    // A Windows checkout may have CRLF line endings.
+    let readme = std::fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
     assert_eq!(
         readme_block(&readme, "## Quickstart"),
         example_body("point_forecast.rs"),
