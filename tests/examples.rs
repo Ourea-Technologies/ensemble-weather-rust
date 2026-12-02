@@ -11,16 +11,24 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn example_binary(name: &str) -> PathBuf {
-    // target/<profile>/deps/examples-<hash> -> target/<profile>/examples/<name>
+    // Cargo uplifts example binaries to target/<profile>/examples/<name>. This
+    // test binary sits below target/<profile>, but how far below depends on the
+    // cargo: target/<profile>/deps/examples-<hash> up to 1.9x, and
+    // target/<profile>/build/<pkg>/<hash>/out/examples-<hash> with the newer
+    // build-dir layout. Walk up until an examples/<name> turns up.
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let exe = std::env::current_exe().unwrap();
-    let dir = exe.parent().unwrap().parent().unwrap().join("examples");
-    let path = dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        path.exists(),
-        "example binary {} is missing; run `cargo test` (which builds examples)",
-        path.display()
-    );
-    path
+    let found = exe
+        .ancestors()
+        .skip(1)
+        .map(|dir| dir.join("examples").join(&file))
+        .find(|path| path.is_file());
+    found.unwrap_or_else(|| {
+        panic!(
+            "example binary {file} is missing above {}; run `cargo test` (which builds examples)",
+            exe.display()
+        )
+    })
 }
 
 fn run(name: &str, base_url: &str, api_key: Option<&str>) -> String {
