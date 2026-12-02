@@ -328,7 +328,7 @@ async fn a_partial_answer_is_an_error_and_no_answer_stays_empty() {
         ))
         .await
         .unwrap();
-    assert!(f.probabilities.is_empty());
+    assert_eq!(f.probabilities, [] as [crate::models::ProbabilityResult; 0]);
 
     let mut body: serde_json::Value = serde_json::from_str(FORECAST).unwrap();
     body["probabilities"] = serde_json::json!([{
