@@ -1,6 +1,6 @@
 //! Point forecast: a forecast at coordinates with an elevation, on a free API
 //! key from `OUREA_API_KEY` (1,000 coordinate forecasts a month; make one at
-//! https://oureawx.com/account). Without a key it says so and exits.
+//! <https://oureawx.com/account>). Without a key it says so and exits.
 
 use ensemble_weather::{Client, Point};
 
