@@ -194,7 +194,10 @@ async fn serve_stub() {
 #[test]
 fn the_readme_quickstart_is_the_example() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    // A Windows checkout may have CRLF line endings.
+    let readme = std::fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
     let example = std::fs::read_to_string(root.join("examples/quickstart.rs")).unwrap();
     let example: String = example
         .lines()
