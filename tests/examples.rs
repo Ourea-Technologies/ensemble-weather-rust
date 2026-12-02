@@ -62,7 +62,11 @@ async fn every_example_runs_against_the_stub() {
                 "Chance of >= 152.4 mm of snow in 0-24 h: 42% (131 members)",
             ],
         ),
-        ("point_forecast", None, &["needs a Pro API key"]),
+        (
+            "point_forecast",
+            None,
+            &["set OUREA_API_KEY to your free API key"],
+        ),
         (
             "point_forecast",
             Some("ow_stub_pro"),
@@ -101,7 +105,8 @@ async fn every_example_runs_against_the_stub() {
             "error_handling",
             None,
             &[
-                "coordinate forecasts need a Pro key",
+                "models need Pro: `models` requires a Pro subscription.",
+                "coordinate forecasts need a key:",
                 "no rate-limit headers",
             ],
         ),
@@ -109,6 +114,8 @@ async fn every_example_runs_against_the_stub() {
             "error_handling",
             Some("ow_stub_pro"),
             &[
+                "models: served",
+                "coordinates: served",
                 "outside coverage:",
                 "status 404, request stub-request; see https://docs.oureawx.com/features/errors/#outside_coverage",
                 "rate limit: 599 of 600 left, resets in 60 s (policy 600;w=60)",
@@ -189,7 +196,34 @@ async fn serve_stub() {
     tokio::time::sleep(std::time::Duration::from_secs(600)).await;
 }
 
-/// The README's quickstart is `examples/quickstart.rs` without its header
+/// The first rust block in a README section, as a string.
+fn readme_block(readme: &str, after: &str) -> String {
+    let section = readme.split(after).nth(1).expect("the README section");
+    section
+        .split("```rust\n")
+        .nth(1)
+        .and_then(|s| s.split("```").next())
+        .expect("a rust block")
+        .to_owned()
+}
+
+/// An example's source without its `//!` header comment.
+fn example_body(name: &str) -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let example = std::fs::read_to_string(root.join("examples").join(name)).unwrap();
+    example
+        .lines()
+        .skip_while(|l| l.starts_with("//!"))
+        .skip_while(|l| l.is_empty())
+        .fold(String::new(), |mut out, l| {
+            out.push_str(l);
+            out.push('\n');
+            out
+        })
+}
+
+/// The README's quickstart leads with `examples/point_forecast.rs` and its
+/// no-key snippet is `examples/quickstart.rs`, each without its header
 /// comment, so the README can never rot.
 #[test]
 fn the_readme_quickstart_is_the_example() {
@@ -198,27 +232,14 @@ fn the_readme_quickstart_is_the_example() {
     let readme = std::fs::read_to_string(root.join("README.md"))
         .unwrap()
         .replace("\r\n", "\n");
-    let example = std::fs::read_to_string(root.join("examples/quickstart.rs")).unwrap();
-    let example: String = example
-        .lines()
-        .skip_while(|l| l.starts_with("//!"))
-        .skip_while(|l| l.is_empty())
-        .fold(String::new(), |mut out, l| {
-            out.push_str(l);
-            out.push('\n');
-            out
-        });
-    let section = readme
-        .split("## Quickstart")
-        .nth(1)
-        .expect("a Quickstart section");
-    let code = section
-        .split("```rust\n")
-        .nth(1)
-        .and_then(|s| s.split("```").next())
-        .expect("a rust block");
     assert_eq!(
-        code, example,
-        "README quickstart and examples/quickstart.rs differ"
+        readme_block(&readme, "## Quickstart"),
+        example_body("point_forecast.rs"),
+        "README quickstart and examples/point_forecast.rs differ"
+    );
+    assert_eq!(
+        readme_block(&readme, "### No key: named locations"),
+        example_body("quickstart.rs"),
+        "README no-key snippet and examples/quickstart.rs differ"
     );
 }
