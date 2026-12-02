@@ -15,6 +15,15 @@ server's public spec byte for byte). Breaking, as 0.x allows.
 
 ### Changed
 
+- Docs and examples follow the API's Free coordinate allowance (KAN-3847): a
+  Free API key gets 1,000 forecasts by coordinates per UTC calendar month,
+  then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads with
+  `examples/point_forecast.rs`, a coordinate forecast on a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the
+  no-signup path; the authentication table has a Free-key column.
+  `examples/error_handling.rs` shows `PRO_REQUIRED` on `.models(true)` and
+  recognises `MONTHLY_QUOTA_EXCEEDED` by its code. The `get_point_forecast`
+  docs no longer say it needs a Pro key. No code change.
 - The coordinate methods follow the operation ids: `forecast_at` is
   `get_point_forecast`, `current_at` is `get_point_current`, `alerts_at` is
   `get_point_alerts` and `nearby_at` is `get_point_nearby` (on the async and
