@@ -1593,7 +1593,11 @@ macro_rules! constructors {
                 }
             }
 
-            /// The forecast at a point. It needs a Pro API key.
+            /// The forecast at a point. It needs an API key: a Free key gets
+            /// 1,000 per UTC calendar month, then `429 MONTHLY_QUOTA_EXCEEDED`
+            /// (an `Error::RateLimited`) until the
+            /// month turns; a Pro key is unmetered. With no key the API answers
+            /// `PRO_REQUIRED`.
             pub fn get_point_forecast(&self, point: Point) -> ForecastRequest<'_, Self> {
                 ForecastRequest {
                     client: self,

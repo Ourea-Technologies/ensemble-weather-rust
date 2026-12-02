@@ -25,7 +25,7 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 ///     Ok(forecast) => println!("{}", forecast.location.name),
 ///     Err(Error::OutsideCoverage(e)) => println!("outside the forecast domain: {}", e.message()),
 ///     Err(Error::RateLimited(e)) => println!("retry after {:?}", e.retry_after()),
-///     Err(e) if e.category() == Category::Permission => println!("needs a Pro key: {e}"),
+///     Err(e) if e.category() == Category::Permission => println!("needs a key: {e}"),
 ///     Err(e) => eprintln!("{e}"),
 /// }
 /// # }

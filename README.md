@@ -21,10 +21,54 @@ cargo add ensemble-weather tokio --features tokio/macros,tokio/rt-multi-thread
 
 ## Quickstart
 
+A forecast at any coordinates in the forecast domain (CONUS), with a free
+API key. Create an account at https://oureawx.com/register, make a key at
+https://oureawx.com/account, and export it as `OUREA_API_KEY`. Put this in
+`src/main.rs` and `cargo run`:
+
+```rust
+use ensemble_weather::{Client, Point};
+
+#[tokio::main]
+async fn main() -> Result<(), ensemble_weather::Error> {
+    // OUREA_API_KEY: free API key, 1,000 coordinate forecasts a month.
+    let client = Client::new()?;
+    if !client.has_api_key() {
+        println!("point_forecast: set OUREA_API_KEY to your free API key; skipping.");
+        return Ok(());
+    }
+
+    // Mt. Hood's Palmer snowfield, at its own elevation rather than the grid's.
+    let palmer = Point::new(45.3442, -121.7122).elevation_m(2_600.0);
+    let forecast = client.get_point_forecast(palmer).max_hours(48).await?;
+
+    if let Some(point) = &forecast.point {
+        println!(
+            "Served from {:.3}, {:.3} at {} ({})",
+            point.lat, point.lon, point.elevation, point.elevation_source
+        );
+    }
+    for hour in forecast.series.timeseries.iter().take(6) {
+        if let Some(median) = hour.ensemble.temperature.median() {
+            println!("{}: median temperature {median:.1}", hour.valid_time);
+        }
+    }
+    Ok(())
+}
+```
+
+This is [`examples/point_forecast.rs`](examples/point_forecast.rs) without its
+header comment; CI runs it on every change. A free key gets **1,000 forecasts
+by coordinates per UTC calendar month**. Past that, the call fails with
+`Error::RateLimited` whose code is `MONTHLY_QUOTA_EXCEEDED` (a `429`) until
+00:00 UTC on the 1st; `retry_after()` is the time until then. A Pro key is
+unmetered.
+
+### No key: named locations
+
 No signup and no key: an anonymous forecast for Mt. Hood Meadows, printing
 the next 24 hours' temperature as a range (p10 to p90) and the chance of at
-least 6 in (15 cm) of snow in the next 24 hours. Put it in `src/main.rs` and
-`cargo run`:
+least 6 in (15 cm) of snow in the next 24 hours:
 
 ```rust
 use ensemble_weather::{Chance, Client, Threshold, Variable, Window};
@@ -77,14 +121,19 @@ Pass a key to the builder, or set `OUREA_API_KEY` and use `Client::new()`:
 let client = ensemble_weather::Client::builder().api_key("ow_...").build()?;
 ```
 
-| | Anonymous / Free key | Pro key |
-|---|---|---|
-| Named-location forecasts, current conditions, alerts | yes, 10-day (240 h) horizon | yes, 15-day (360 h) horizon |
-| Forecasts and current conditions at coordinates | no | yes |
-| Per-model breakdowns, historical runs | no | yes |
-| Ensemble members | plume view | every variable |
+| | Anonymous | Free key | Pro key |
+|---|---|---|---|
+| Named-location forecasts, current conditions, alerts | yes, 10-day (240 h) horizon | yes, 10-day (240 h) horizon | yes, 15-day (360 h) horizon |
+| Forecasts at coordinates | no | 1,000 per UTC calendar month | yes, unmetered |
+| Current conditions and alerts at coordinates | no | no | yes |
+| Per-model breakdowns, historical runs | no | no | yes |
+| Ensemble members | plume view | plume view | every variable |
 
-Plans and limits: https://oureawx.com/pricing. The key is sent only as
+A free key's coordinate allowance is shared by the account's keys; past it,
+`429 MONTHLY_QUOTA_EXCEEDED` until the month turns. A key on a Plus or
+Founder account is a Free key. Get a key: create an account at
+https://oureawx.com/register, then make a key at
+https://oureawx.com/account. Plans and limits: https://oureawx.com/pricing. The key is sent only as
 `X-API-Key`, only to the configured base URL, and never appears in errors or
 `Debug` output. Search, catalog details and attribution are sent without the
 key so every caller shares one edge-cache entry;
@@ -156,13 +205,13 @@ Each is a complete program: `cargo run --example <name>`.
 
 | Example | Shows |
 |---|---|
-| [quickstart](examples/quickstart.rs) | the program above, anonymous |
-| [point_forecast](examples/point_forecast.rs) | a forecast at coordinates with elevation (Pro key from `OUREA_API_KEY`) |
+| [point_forecast](examples/point_forecast.rs) | the quickstart above: a forecast at coordinates with elevation (free key from `OUREA_API_KEY`) |
+| [quickstart](examples/quickstart.rs) | a named location, anonymous (no key) |
 | [chance_of_snow](examples/chance_of_snow.rs) | several `Chance` terms in one call, with windows and member counts |
 | [storm_total](examples/storm_total.rs) | `Total` window distributions for precipitation and snowfall |
 | [search_and_catalog](examples/search_and_catalog.rs) | search, then page through the catalog with the cursor |
 | [current_and_alerts](examples/current_and_alerts.rs) | current conditions and active alerts for a location |
-| [error_handling](examples/error_handling.rs) | catching an out-of-coverage error by its code; reading rate-limit state |
+| [error_handling](examples/error_handling.rs) | `PRO_REQUIRED` on a Pro-only option (`.models(true)`), recognising `MONTHLY_QUOTA_EXCEEDED`, an out-of-coverage error by its code; reading rate-limit state |
 | [units](examples/units.rs) | the same forecast in metric and imperial |
 | [snow_report](examples/snow_report.rs) | places ranked by snowfall (`explore`), a season to date, and the GeoJSON map layers |
 
@@ -262,7 +311,8 @@ match client.get_point_forecast(Point::new(45.0, 10.0)).await {
 Connection errors (except TLS verification failures), 429, 502, 503 and 504
 are retried twice by default (`.max_retries(n)`), with full-jitter backoff; a
 429, 503 or 504 `Retry-After` is honoured exactly when it is 60 s or less, and
-returned in `retry_after()` when it is longer. Nothing else is retried. Each
+returned in `retry_after()` when it is longer (as on `MONTHLY_QUOTA_EXCEEDED`,
+whose `Retry-After` runs to the end of the month). Nothing else is retried. Each
 attempt times out after 30 s (`.timeout(..)`).
 
 Every result has a `meta: ResponseMeta`: `meta.rate_limit` holds the

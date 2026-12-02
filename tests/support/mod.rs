@@ -173,7 +173,12 @@ fn route(req: &Request) -> Reply {
                 f
             })
         }
-        ["locations", _, _] => forecast(req),
+        ["locations", _, _] => {
+            if !keyed && req.query("models") == Some("true") {
+                return error(403, "PRO_REQUIRED", "`models` requires a Pro subscription.");
+            }
+            forecast(req)
+        }
         ["locations", _, _, "current"] => fixture("current.json"),
         ["locations", _, _, "alerts"] => fixture("alerts.json"),
         ["search", "locations"] => body("search.json"),

@@ -8,7 +8,7 @@ independent of the API version; every 0.x release targets API contract v1.
 Outside contributors are credited by GitHub handle on the line of their
 change ("Thanks @handle"). Thank you, all of you.
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-02
 
 The first release on crates.io. Targets the v1 contract at
 ensemble-weather-spec 7954268 (the server's public spec at 256cd770, byte
@@ -64,6 +64,15 @@ for byte), and passes all 58 shared vectors.
 
 ### Changed
 
+- Docs and examples follow the API's Free coordinate allowance (KAN-3847): a
+  Free API key gets 1,000 forecasts by coordinates per UTC calendar month,
+  then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads with
+  `examples/point_forecast.rs`, a coordinate forecast on a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the
+  no-signup path; the authentication table has a Free-key column.
+  `examples/error_handling.rs` shows `PRO_REQUIRED` on `.models(true)` and
+  recognises `MONTHLY_QUOTA_EXCEEDED` by its code. The `get_point_forecast`
+  docs no longer say it needs a Pro key.
 - JSON fields that repeat a word of their own type have SDK names
   (BEHAVIOR.md 3.0, one table for every Ourea SDK). The models decode the
   JSON names and serialise the SDK names (which they also decode); each

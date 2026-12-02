@@ -48,84 +48,94 @@ fn run(name: &str, base_url: &str, api_key: Option<&str>) -> String {
     stdout
 }
 
+/// Each example, the key it runs with, and lines its output must contain.
+const CASES: &[(&str, Option<&str>, &[&str])] = &[
+    (
+        "quickstart",
+        None,
+        &[
+            "2026-11-15T00:00:00Z  -4.0–0.0 °C",
+            "Chance of >= 152.4 mm of snow in 0-24 h: 42% (131 members)",
+        ],
+    ),
+    (
+        "point_forecast",
+        None,
+        &["set OUREA_API_KEY to your free API key"],
+    ),
+    (
+        "point_forecast",
+        Some("ow_stub_pro"),
+        &[
+            "Served from 45.340, -121.710 at 2600 (request)",
+            "median temperature",
+        ],
+    ),
+    (
+        "chance_of_snow",
+        None,
+        &[
+            "snowfall ge 152.4 mm (total) over 0-24 h:",
+            "temperature le 0 °C (all) over 6-18 h",
+        ],
+    ),
+    (
+        "storm_total",
+        None,
+        &["precipitation 0-72 h: median 29.0 mm, 80% range 12.0–52.0 mm (131 members)"],
+    ),
+    (
+        "search_and_catalog",
+        None,
+        &[
+            "or/mt-hood-meadows  Mt. Hood Meadows (Hood River County)",
+            "  2. Timberline",
+        ],
+    ),
+    (
+        "current_and_alerts",
+        None,
+        &["Snow", "1 alert(s)", "Winter Storm Warning [severe]"],
+    ),
+    (
+        "error_handling",
+        None,
+        &[
+            "models need Pro: `models` requires a Pro subscription.",
+            "coordinate forecasts need a key:",
+            "no rate-limit headers",
+        ],
+    ),
+    (
+        "error_handling",
+        Some("ow_stub_pro"),
+        &[
+            "models: served",
+            "coordinates: served",
+            "outside coverage:",
+            "status 404, request stub-request; see https://docs.oureawx.com/features/errors/#outside_coverage",
+            "rate limit: 599 of 600 left, resets in 60 s (policy 600;w=60)",
+        ],
+    ),
+    ("units", None, &["metric:", "°C", "imperial:", "°F"]),
+    (
+        "snow_report",
+        None,
+        &[
+            " 1. Brundage Mountain",
+            "11.431 in",
+            "210.69 mm since 2026-10-01, 41% of normal",
+            "alert: Winter Storm Warning (winter)",
+            "avalanche zone Mt Hood: Considerable",
+            "164 members from 5 models",
+        ],
+    ),
+];
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_example_runs_against_the_stub() {
     let base = support::start().await;
-    let cases: &[(&str, Option<&str>, &[&str])] = &[
-        (
-            "quickstart",
-            None,
-            &[
-                "2026-11-15T00:00:00Z  -4.0–0.0 °C",
-                "Chance of >= 152.4 mm of snow in 0-24 h: 42% (131 members)",
-            ],
-        ),
-        ("point_forecast", None, &["needs a Pro API key"]),
-        (
-            "point_forecast",
-            Some("ow_stub_pro"),
-            &[
-                "Served from 45.340, -121.710 at 2600 (request)",
-                "median temperature",
-            ],
-        ),
-        (
-            "chance_of_snow",
-            None,
-            &[
-                "snowfall ge 152.4 mm (total) over 0-24 h:",
-                "temperature le 0 °C (all) over 6-18 h",
-            ],
-        ),
-        (
-            "storm_total",
-            None,
-            &["precipitation 0-72 h: median 29.0 mm, 80% range 12.0–52.0 mm (131 members)"],
-        ),
-        (
-            "search_and_catalog",
-            None,
-            &[
-                "or/mt-hood-meadows  Mt. Hood Meadows (Hood River County)",
-                "  2. Timberline",
-            ],
-        ),
-        (
-            "current_and_alerts",
-            None,
-            &["Snow", "1 alert(s)", "Winter Storm Warning [severe]"],
-        ),
-        (
-            "error_handling",
-            None,
-            &[
-                "coordinate forecasts need a Pro key",
-                "no rate-limit headers",
-            ],
-        ),
-        (
-            "error_handling",
-            Some("ow_stub_pro"),
-            &[
-                "outside coverage:",
-                "status 404, request stub-request; see https://docs.oureawx.com/features/errors/#outside_coverage",
-                "rate limit: 599 of 600 left, resets in 60 s (policy 600;w=60)",
-            ],
-        ),
-        ("units", None, &["metric:", "°C", "imperial:", "°F"]),
-        (
-            "snow_report",
-            None,
-            &[
-                " 1. Brundage Mountain",
-                "11.431 in",
-                "210.69 mm since 2026-10-01, 41% of normal",
-                "alert: Winter Storm Warning (winter)",
-                "avalanche zone Mt Hood: Considerable",
-                "164 members from 5 models",
-            ],
-        ),
-    ];
+    let cases = CASES;
     let mut handles = Vec::new();
     for &(name, key, wants) in cases {
         let base = base.clone();
@@ -199,20 +209,22 @@ async fn serve_stub() {
     tokio::time::sleep(std::time::Duration::from_secs(600)).await;
 }
 
-/// The README's quickstart is `examples/quickstart.rs` without its header
-/// comment, so the README can never rot.
-#[test]
-fn the_readme_quickstart_is_the_example() {
+/// The first rust block in a README section, as a string.
+fn readme_block(readme: &str, after: &str) -> String {
+    let section = readme.split(after).nth(1).expect("the README section");
+    section
+        .split("```rust\n")
+        .nth(1)
+        .and_then(|s| s.split("```").next())
+        .expect("a rust block")
+        .to_owned()
+}
+
+/// An example's source without its `//!` header comment.
+fn example_body(name: &str) -> String {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    // A Windows checkout may have CRLF line ends; compare the text.
-    let read = |p: &str| {
-        std::fs::read_to_string(root.join(p))
-            .unwrap()
-            .replace("\r\n", "\n")
-    };
-    let readme = read("README.md");
-    let example = read("examples/quickstart.rs");
-    let example: String = example
+    let example = std::fs::read_to_string(root.join("examples").join(name)).unwrap();
+    example
         .lines()
         .skip_while(|l| l.starts_with("//!"))
         .skip_while(|l| l.is_empty())
@@ -220,18 +232,27 @@ fn the_readme_quickstart_is_the_example() {
             out.push_str(l);
             out.push('\n');
             out
-        });
-    let section = readme
-        .split("## Quickstart")
-        .nth(1)
-        .expect("a Quickstart section");
-    let code = section
-        .split("```rust\n")
-        .nth(1)
-        .and_then(|s| s.split("```").next())
-        .expect("a rust block");
+        })
+}
+
+/// The README's quickstart leads with `examples/point_forecast.rs` and its
+/// no-key snippet is `examples/quickstart.rs`, each without its header
+/// comment, so the README can never rot.
+#[test]
+fn the_readme_quickstart_is_the_example() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    // A Windows checkout may have CRLF line endings.
+    let readme = std::fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
     assert_eq!(
-        code, example,
-        "README quickstart and examples/quickstart.rs differ"
+        readme_block(&readme, "## Quickstart"),
+        example_body("point_forecast.rs"),
+        "README quickstart and examples/point_forecast.rs differ"
+    );
+    assert_eq!(
+        readme_block(&readme, "### No key: named locations"),
+        example_body("quickstart.rs"),
+        "README no-key snippet and examples/quickstart.rs differ"
     );
 }
