@@ -8,6 +8,19 @@ independent of the API version; every 0.x release targets API contract v1.
 Outside contributors are credited by GitHub handle on the line of their
 change ("Thanks @handle"). Thank you, all of you.
 
+## [0.1.1] - 2026-12-02
+
+### Fixed
+
+- `Cargo.lock` moves `pin-project-lite` from the yanked 0.2.17 to 0.2.19, so
+  the release gate's `cargo deny` advisories check passes. No API change;
+  dependents never used this lockfile.
+
+### Changed
+
+- The first release published through crates.io trusted publishing (OIDC),
+  from the `release.yml` workflow.
+
 ## [0.1.0] - 2026-12-02
 
 The first release on crates.io. Targets the v1 contract at
@@ -209,4 +222,5 @@ v1 contract as deployed (ensemble-weather-spec 8b85fea).
 - `Items`, a `Stream` (and a blocking `Iterator`) that follows the cursor.
 - The shared test vectors (43/43), spec-drift tests and runnable examples.
 
+[0.1.1]: https://github.com/Ourea-Technologies/ensemble-weather-rust/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Ourea-Technologies/ensemble-weather-rust/releases/tag/v0.1.0
