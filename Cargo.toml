@@ -1,6 +1,6 @@
 [package]
 name = "ensemble-weather"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 # The latest stable Rust minus two releases; CI tests this and stable.
 rust-version = "1.96"
